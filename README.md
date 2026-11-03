@@ -19,6 +19,8 @@
 Pressure waves on the beat, seen through a schlieren camera, as an FFGL effect for
 [Resolume](https://resolume.com) Arena and Avenue.
 
+The [project page](https://stoatworks-labs.com/software/schlieren/) has the downloads and the [user guide](https://stoatworks-labs.com/software/schlieren/guide/).
+
 ![Concentric rings spreading from the middle of a blue kaleidoscopic clip: each ring is a band of light on one side and shadow on the other, the clip's lines bend where the rings cross them, and the newest ring is a bright knot at the centre](docs/hero.png)
 
 <sub>One frame, rendered by `sztest`, the offline harness, not captured from Resolume.

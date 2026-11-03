@@ -8,16 +8,42 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./vendor/kit.css" />
     <link rel="canonical" href="https://schlieren-demo.stoatworks-labs.com/" />
+    <meta name="project-page" content="https://stoatworks-labs.com/software/schlieren/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stoatworks Labs" />
+    <meta property="og:title" content="Schlieren — browser demo | Stoatworks Labs" />
+    <meta property="og:description" content="Try the Schlieren FFGL effect for Resolume in your browser: a loudspeaker fires a pulse of sound on every beat and you watch your clip through the air it travels in, as a schlieren camera would — rings of light and shade, shocks on a loud hit, caustics on a shadowgraph's screen and echoes off the walls. The plugin's own C++ compiled unmodified to WebAssembly, drawing with its own GLSL in WebGL2, on a simulated BPM clock with no audio. A demo, not the plugin." />
+    <meta property="og:url" content="https://schlieren-demo.stoatworks-labs.com/" />
+    <meta property="og:image" content="https://stoatworks-labs.com/thumbs/schlieren.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta property="og:image:alt" content="Schlieren" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <main id="demo">
       <noscript>
+        <h1>Schlieren</h1>
+        <p>
+          An FFGL effect where a loudspeaker fires a pulse of sound into the air
+          on every beat, or on every hit in the music, and you watch your clip
+          through that air with a schlieren camera: a knife edge, a colour
+          wheel, a shadowgraph screen or a distant backdrop. The rings, the
+          light and shade either side of them, loud hits cracking into shock
+          waves and the echoes off the edges of the frame are the acoustics and
+          the optics, worked out in real units. Nothing's drawn.
+        </p>
         <p>
           This demo runs the plugin's own C++, compiled to WebAssembly, and its
           shaders in your browser, so it needs JavaScript and WebGL2. The plugin
           itself, its source and its downloads are on
           <a href="https://github.com/stoatworks-labs/schlieren">its repository</a>.
         </p>
+        <ul>
+          <li><a href="https://stoatworks-labs.com/software/schlieren/">Project page and downloads</a></li>
+          <li><a href="https://stoatworks-labs.com/software/schlieren/guide/">User guide</a></li>
+          <li><a href="https://github.com/stoatworks-labs/schlieren">Source on GitHub</a></li>
+        </ul>
       </noscript>
     </main>
 
