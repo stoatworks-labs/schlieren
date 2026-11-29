@@ -297,9 +297,26 @@ void main()
 			light = 1.0 / max( abs( jxx * jyy - jxy * jxy ), 1.0 / 16.0 );
 		}
 
-		vec4 slide = clipAt( at );
-		vec3 lit   = mix( toLinear( slide.rgb ), vec3( kMidGrey ), GreyField );
-		vec3 filt  = vec3( 1.0 );
+		//The clip is premultiplied (an effect's input is), and the knife, the
+		//wheel and the screen change how much LIGHT arrives: so its colour is
+		//taken straight, made linear, and coverage-weighted against the grey
+		//field, and the light is premultiplied again by the coverage on the
+		//way out. Opaque, this is exactly mix( linear, grey, GreyField );
+		//through a key, the light multiplies the clip's colour rather than its
+		//premultiplied code, and a transparent pixel with Grey Field up is the
+		//bare field at that coverage, not brighter than its own alpha allows.
+		vec4 slide  = clipAt( at );
+		float cover = slide.a + ( 1.0 - slide.a ) * GreyField;//exactly 1 when opaque
+		vec3 colour = slide.a > 0.0 ? slide.rgb / slide.a : vec3( 0.0 );
+		vec3 lit    = cover > 0.0 ? mix( toLinear( colour ) * slide.a, vec3( kMidGrey ), GreyField ) / cover : vec3( 0.0 );
+		float carry = cover;
+		if( ( Hooks & 128 ) != 0 )
+		{
+			//The negative control: the premultiplied code read as a colour.
+			lit   = mix( toLinear( slide.rgb ), vec3( kMidGrey ), GreyField );
+			carry = 1.0;
+		}
+		vec3 filt   = vec3( 1.0 );
 		if( OpticsMode == 0 )
 		{
 			float uncover = dot( eps, Knife ) / Cutoff;
@@ -309,7 +326,7 @@ void main()
 		}
 		else if( OpticsMode == 1 )
 			filt = colourWheel( eps / Cutoff );
-		result = vec4( toCode( lit * filt * light ), mix( slide.a, 1.0, GreyField ) );
+		result = vec4( toCode( lit * filt * light ) * carry, cover );
 	}
 	fragColor = mix( original, result, MixAmount );
 }

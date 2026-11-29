@@ -7,6 +7,8 @@
 
 #if defined( _WIN32 )
 	#include <windows.h>
+#else
+	#include <sys/stat.h>
 #endif
 
 namespace schlieren::diag
@@ -55,6 +57,17 @@ std::string logDirectory()
 #endif
 }
 
+/// Make the log folder and its parents, one component at a time, WITHOUT a
+/// shell.
+///
+/// This was `std::system( "mkdir -p '<folder>'" )`: a fork and a shell inside
+/// the host's process, milliseconds, and broken outright by a quote anywhere in
+/// the path (a home folder called O'Brien) -- the folder was never made and
+/// the log, the one record of which shader failed to compile, was silently
+/// never written. mkdir(2) is a syscall and takes the path as it is. It runs
+/// from InitGL (diag::init), never from a constructor: Arena 7.29 scans and
+/// constructs plugins on one thread while it deinitialises another on a
+/// second, and a constructor must take microseconds and touch no disk.
 void createDirectories( const std::string& path )
 {
 #if defined( _WIN32 )
@@ -67,8 +80,14 @@ void createDirectories( const std::string& path )
 	}
 	CreateDirectoryA( path.c_str(), nullptr );
 #else
-	std::string command = "mkdir -p '" + path + "'";
-	(void)std::system( command.c_str() );
+	std::string partial;
+	for( size_t i = 0; i < path.size(); ++i )
+	{
+		partial += path[ i ];
+		if( path[ i ] == '/' && partial.size() > 1 )
+			(void)::mkdir( partial.c_str(), 0755 );
+	}
+	(void)::mkdir( path.c_str(), 0755 );
 #endif
 }
 

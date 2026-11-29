@@ -60,6 +60,19 @@ public:
 	{
 		clockScale = scale;
 	}
+	/// The wall clock the unit vote and the fallback clock read, in seconds,
+	/// instead of steady_clock: `sztest --clock` moves it in step with the
+	/// host's, draws of one instant included. Negative: the real one.
+	void SetWallClockForTest( double seconds )
+	{
+		wallOverride = seconds;
+	}
+	/// What the vote settled on: 1 (seconds), 0.001 (milliseconds), or 0 (not
+	/// yet).
+	double ClockScale() const
+	{
+		return clockScale;
+	}
 	void SetHooksForTest( int bits )
 	{
 		hooks = bits;
@@ -83,6 +96,19 @@ public:
 	{
 		resizeClears = clears;
 	}
+	/// The --negative controls for the clock and the audio. 0 ships.
+	enum ClockHook : int
+	{
+		kClockHookEveryDraw    = 1 << 0,///< every draw counts, a repeat of the instant included
+		kClockHookNoSwitchStep = 1 << 1,///< the frame the unit is settled on takes no step
+		kClockHookSnapAudio    = 1 << 2,///< the analyser applies a whole release on a frame with no time in it
+		kClockHookNoFieldCache = 1 << 3,///< a repeat draw builds the field again (the old cost; also --instant's reference)
+		kClockHookStaleField   = 1 << 4 ///< a repeat draw keeps the field whatever changed since the draw that built it
+	};
+	void SetClockHooksForTest( int bits )
+	{
+		clockHooks = bits;
+	}
 
 	/// P on the frame and its one-pixel margin, ( w + 2 ) x ( h + 2 ), R32F, Pa m.
 	GLuint PressureTextureID() const
@@ -94,6 +120,12 @@ public:
 	{
 		return table.TextureID();
 	}
+	/// How many draws built the field (the plan, its upload and the table and
+	/// field passes). A repeat draw of an instant shows the one already built.
+	unsigned long long FieldBuildsForTest() const
+	{
+		return fieldBuilds;
+	}
 	/// What the last frame sent to the GPU.
 	const Plan& LastPlan() const
 	{
@@ -102,6 +134,10 @@ public:
 	const Air& AirState() const
 	{
 		return air;
+	}
+	const audio::Analyser& AnalyserState() const
+	{
+		return analyser;
 	}
 	/// The frame, metres, as of the last frame.
 	double FrameWidthMetres() const
@@ -114,10 +150,14 @@ public:
 	}
 
 private:
-	void UpdateClock();
+	bool repeatDraw();
+	double UpdateClock();
 	void UpdateAudio( double dt );
 	bool ensureBuffers( GLsizei width, GLsizei height );
 	void uploadPlan();
+	/// DeInitGL's work, without its guard: InitGL's failures call it inside
+	/// InitGL's own.
+	void releaseGL();
 
 	float params[ PT_COUNT ] = {};
 
@@ -136,6 +176,24 @@ private:
 	Plan plan;
 	audio::Analyser analyser;
 
+	/// What the field in `pressure` (and `plan`) was built from, beyond the
+	/// air: a repeat draw with all of it the same reuses them.
+	struct FieldKey
+	{
+		bool valid     = false;
+		GLsizei width  = 0, height = 0;
+		int walls      = -1;
+		int hooks      = 0;
+		double reflection = 0.0, frameWidth = 0.0, visible = 0.0;
+		bool operator==( const FieldKey& o ) const
+		{
+			return valid && o.valid && width == o.width && height == o.height && walls == o.walls && hooks == o.hooks
+			       && reflection == o.reflection && frameWidth == o.frameWidth && visible == o.visible;
+		}
+	};
+	FieldKey fieldKey;
+	unsigned long long fieldBuilds = 0;
+
 	double frameWidth  = 6.0;
 	double frameHeight = 3.375;
 
@@ -143,17 +201,24 @@ private:
 	// Time. See rosette: the host's clock unit is voted on against the wall
 	// clock, because Resolume has sent both seconds and milliseconds.
 	//-------------------------------------------------------------------
+	/// A draw whose host time moved by less than this is a repeat of the last.
+	static constexpr double kRepeatSeconds = 0.0005;
+	/// More repeats than this in a row is a host clock that has stopped.
+	static constexpr int kMaxRepeats = 8;
+
 	double hostTime     = -1.0;
 	double lastRawTime  = -1.0;
 	double lastWallTime = -1.0;
 	double wallStart    = -1.0;
+	double wallOverride = -1.0;
 	double clockScale   = 0.0;
 	int secondsVotes    = 0;
 	int millisVotes     = 0;
 	int clockFrames     = 0;
 	double now          = 0.0;
 	double lastNow      = -1.0;
-	bool settledJump    = false;
+	double lastDrawHostTime = -1.0;///< raw host time of the last draw that counted
+	int repeatRun           = 0;
 
 	//-------------------------------------------------------------------
 	// The beat, as SetBeatInfo last said.
@@ -172,6 +237,7 @@ private:
 	bool clearHeld    = false;
 
 	int hooks             = 0;
+	int clockHooks        = 0;
 	double reflectionSign = 1.0;
 	int shapeOverride     = -1;
 	bool resizeClears     = false;

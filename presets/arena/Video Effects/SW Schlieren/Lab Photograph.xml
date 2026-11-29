@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Lab Photograph" uniqueId="SZ01" className="SW Schlieren">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Schlieren" type="DryWetEffect" uniqueTypeId="SZ01" uniqueId="9866273403242" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Schlieren" type="FFGLEffect" uniqueTypeId="SZ01" uniqueId="5261542412291" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Fire On" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Loudness" T="DOUBLE" default="0.6428571343421936" value="0.7143">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Pulse" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Length" T="DOUBLE" default="0.38431090116500854" value="0.3843">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Field Width" T="DOUBLE" default="0.53959059715271" value="0.5396">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Slow Motion" T="DOUBLE" default="0.37497958540916443" value="0.375">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Walls" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Reflection" T="DOUBLE" default="0.800000011920929" value="0.800000011920929">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Optics" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Knife Angle" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sensitivity" T="DOUBLE" default="0.2065962553024292" value="0.3069">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Distance" T="DOUBLE" default="0.2940228283405304" value="0.294">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Grey Field" T="DOUBLE" default="0" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="SZ01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

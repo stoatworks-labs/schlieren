@@ -107,8 +107,9 @@ extern "C"
 //---------------------------------------------------------------------------
 // The plugin's log. Diag.cpp opens it in InitGL (diag::init), so this must run
 // before the first sz_init_gl: a directory in the page's in-memory file
-// system, named through the override Diag.cpp reads. Its own `mkdir -p` goes
-// through system(), which a browser does not have.
+// system, named through the override Diag.cpp reads. Diag.cpp makes the
+// folder itself (mkdir(2), a component at a time), so this is belt and
+// braces; it is kept so the folder is there before the page first asks.
 //---------------------------------------------------------------------------
 EMSCRIPTEN_KEEPALIVE void sz_prepare_log()
 {

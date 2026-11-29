@@ -183,9 +183,17 @@ step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 #---------------------------------------------------------------------------
 # Every claim the README makes, in the order the README makes them. abel and
 # spreading read the projection table, which is in metres and has no raster:
-# they run once, wherever they are asked to.
-CHECKS="abel field speed spreading knife colour shadow background walls audio resize state"
-for check in $CHECKS air steepen beat cues names; do
+# they run once, wherever they are asked to. instant, clock and keyed are the
+# host's facts: Resolume draws each instant two or three times, sends SetTime
+# in milliseconds from a day in, and hands an effect premultiplied alpha.
+# instant is what moves per draw, compared bit for bit between two instances,
+# and runs here and below but not on the software renderer: there its 2 000
+# draws of a box full of echoes take minutes, and that renderer does not
+# always draw an instance's first frame, or its first after a raster change,
+# the same way twice (1 or 2 of 300 draws in some runs, the code before the
+# repeat guard too; never on this GPU).
+CHECKS="abel field speed spreading knife colour shadow background walls audio resize state clock keyed"
+for check in $CHECKS instant air steepen beat cues names; do
 	if out=$( "$SZTEST" --$check 2>&1 ); then
 		printf '   ok   sztest --%s: %s checks\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' )"
 	else
@@ -193,6 +201,53 @@ for check in $CHECKS air steepen beat cues names; do
 		fail "sztest --$check"
 	fi
 done
+
+#---------------------------------------------------------------------------
+step "Checks with every frame drawn three times (as Resolume draws)"
+#---------------------------------------------------------------------------
+# Resolume draws each instant two or three times (its preview, its output, its
+# thumbnails) with SetTime repeating the same time. Every check must hold
+# drawn that way, and a film drawn three times a frame must be the film drawn
+# once, byte for byte, through the path the videos render through. Until
+# 2026-11-29 the analyser took a whole release on every repeat (Accent dead, Onset
+# firing on the wrong frames) and these films differed.
+for check in $CHECKS instant; do
+	if out=$( "$SZTEST" --$check --size 320x180 --repeat 3 2>&1 ); then
+		printf '   ok   sztest --%s --repeat 3: %s checks\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' )"
+	else
+		printf '%s\n' "$out" | grep -E 'FAIL' | sed 's/^/      /'
+		fail "sztest --$check --size 320x180 --repeat 3"
+	fi
+done
+repeat_film() {
+	local once thrice
+	once=$( "$SZTEST" --film 120 --size 160x90 --repeat 1 "$@" | shasum | cut -c1-12 )
+	thrice=$( "$SZTEST" --film 120 --size 160x90 --repeat 3 "$@" | shasum | cut -c1-12 )
+	[[ "$once" == "$thrice" ]] || fail "--film 120 --size 160x90 $* drawn three times a frame ($thrice) is not the film drawn once ($once)"
+	printf '   ok   --film 120 %s: once = three times a frame (%s)\n' "$*" "$once"
+}
+repeat_film --kicks --set "Fire On=Onset" --set Accent=1
+repeat_film --kicks --bpm 100 --set "Fire On=Half Beat" --set Accent=1
+repeat_film --bpm 120 --set "Fire On=Half Beat" --set Walls=Box --set Optics=Shadowgraph
+
+#---------------------------------------------------------------------------
+step "Construct (what Arena's first scan of the plugin does)"
+#---------------------------------------------------------------------------
+# Arena 7.29 deinitialises one instance on another thread while it constructs
+# the next, and a slow constructor is the crash. The constructor must take
+# microseconds and touch no disk; the log folder is made in InitGL, with
+# mkdir(2), and a quote in the path (a quote in $HOME broke the old
+# `mkdir -p` through the shell) must not stop it.
+tmp="$( mktemp -d )"
+status=0
+out=$( SCHLIEREN_LOG_DIR="$tmp/it's O'Brien's/logs" "$SZTEST" --construct 2>&1 ) || status=$?
+rm -rf "$tmp"
+if [[ "$status" -eq 0 ]]; then
+	printf '%s\n' "$out" | grep -E '^  ok' | sed 's/^  ok  */   ok   /'
+else
+	printf '%s\n' "$out" | grep -E 'FAIL' | sed 's/^/      /'
+	fail "sztest --construct"
+fi
 
 #---------------------------------------------------------------------------
 step "Software renderer (CI's, at 320x180)"
@@ -283,6 +338,23 @@ step "Dead controls"
 #---------------------------------------------------------------------------
 # The only thing that catches a uniform whose name does not match the C++.
 python3 tools/sweep.py --build "$BUILD" || fail "a dead control"
+
+#---------------------------------------------------------------------------
+step "Arena presets"
+#---------------------------------------------------------------------------
+# The XML compiled into both plugins (presets/arena/**.xml) must be what
+# presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
+
 
 #---------------------------------------------------------------------------
 step "Cost"

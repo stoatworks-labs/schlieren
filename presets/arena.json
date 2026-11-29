@@ -1,0 +1,116 @@
+{
+  "SW Schlieren": {
+    "kind": "effect",
+    "uid": "SZ01",
+    "keep": [
+      "Audio",
+      "Threshold",
+      "Accent",
+      "Speaker X",
+      "Speaker Y",
+      "Mix",
+      "View",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Gunshot N-Wave",
+        "params": {
+          "Fire On": "Beat",
+          "Loudness": 0.8571,
+          "Pulse": "Pop",
+          "Length": 0.2314,
+          "Field Width": 0.5396,
+          "Slow Motion": 0.375,
+          "Walls": "Open",
+          "Optics": "Knife Edge",
+          "Knife Angle": 0.0,
+          "Sensitivity": 0.3069,
+          "Distance": 0.294,
+          "Grey Field": 0.0
+        }
+      },
+      {
+        "name": "Colour Schlieren",
+        "params": {
+          "Fire On": "Beat",
+          "Loudness": 0.7143,
+          "Pulse": "Pop",
+          "Length": 0.3843,
+          "Field Width": 0.5396,
+          "Slow Motion": 0.375,
+          "Walls": "Open",
+          "Optics": "Colour",
+          "Knife Angle": 0.0,
+          "Sensitivity": 0.3069,
+          "Distance": 0.294,
+          "Grey Field": 0.5
+        }
+      },
+      {
+        "name": "Lab Photograph",
+        "params": {
+          "Fire On": "Beat",
+          "Loudness": 0.7143,
+          "Pulse": "Pop",
+          "Length": 0.3843,
+          "Field Width": 0.5396,
+          "Slow Motion": 0.375,
+          "Walls": "Open",
+          "Optics": "Knife Edge",
+          "Knife Angle": 0.0,
+          "Sensitivity": 0.3069,
+          "Distance": 0.294,
+          "Grey Field": 1.0
+        }
+      },
+      {
+        "name": "Pool Caustics",
+        "params": {
+          "Fire On": "Beat",
+          "Loudness": 0.7857,
+          "Pulse": "Pop",
+          "Length": 0.3843,
+          "Field Width": 0.5396,
+          "Slow Motion": 0.375,
+          "Walls": "Open",
+          "Optics": "Shadowgraph",
+          "Distance": 0.5,
+          "Grey Field": 0.0
+        }
+      },
+      {
+        "name": "Desert-Floor BOS",
+        "params": {
+          "Fire On": "Beat",
+          "Loudness": 0.8571,
+          "Pulse": "Blast",
+          "Length": 0.6157,
+          "Field Width": 0.5396,
+          "Slow Motion": 0.375,
+          "Walls": "Open",
+          "Optics": "Background",
+          "Distance": 0.8253
+        }
+      },
+      {
+        "name": "Echo Chamber",
+        "params": {
+          "Fire On": "Half Beat",
+          "Loudness": 0.6429,
+          "Pulse": "Pop",
+          "Length": 0.3843,
+          "Field Width": 0.3891,
+          "Slow Motion": 0.375,
+          "Walls": "Box",
+          "Reflection": 1.0,
+          "Optics": "Knife Edge",
+          "Knife Angle": 0.0,
+          "Sensitivity": 0.2066,
+          "Distance": 0.294,
+          "Grey Field": 0.0
+        }
+      }
+    ]
+  }
+}

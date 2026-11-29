@@ -1,0 +1,176 @@
+{
+  "SW Schlieren": {
+    "uid": "SZ01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Fire On",
+        "type": "choice",
+        "options": [
+          "Beat",
+          "Half Beat",
+          "2 Beats",
+          "Bar",
+          "Onset",
+          "Off"
+        ],
+        "default": "Beat",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Audio",
+        "type": "kept"
+      },
+      {
+        "name": "Threshold",
+        "type": "kept"
+      },
+      {
+        "name": "Accent",
+        "type": "kept"
+      },
+      {
+        "name": "Loudness",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6428571343421936
+      },
+      {
+        "name": "Pulse",
+        "type": "choice",
+        "options": [
+          "Pop",
+          "Kick",
+          "Blast"
+        ],
+        "default": "Pop",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Length",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.38431090116500854
+      },
+      {
+        "name": "Speaker X",
+        "type": "kept"
+      },
+      {
+        "name": "Speaker Y",
+        "type": "kept"
+      },
+      {
+        "name": "Field Width",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.53959059715271
+      },
+      {
+        "name": "Slow Motion",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.37497958540916443
+      },
+      {
+        "name": "Walls",
+        "type": "choice",
+        "options": [
+          "Open",
+          "Floor",
+          "Box"
+        ],
+        "default": "Open",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Reflection",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.800000011920929
+      },
+      {
+        "name": "Optics",
+        "type": "choice",
+        "options": [
+          "Knife Edge",
+          "Colour",
+          "Shadowgraph",
+          "Background"
+        ],
+        "default": "Knife Edge",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Knife Angle",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Sensitivity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.2065962553024292
+      },
+      {
+        "name": "Distance",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.2940228283405304
+      },
+      {
+        "name": "Grey Field",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "View",
+        "type": "kept"
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

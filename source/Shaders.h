@@ -60,7 +60,8 @@ enum Hook : int
 	kHookKnifeFlip    = 1 << 3,///< the knife on the other side
 	kHookNoJacobian   = 1 << 4,///< the shadowgraph's light moved but not concentrated
 	kHookBackwards    = 1 << 5,///< the backdrop seen at x - L eps
-	kHookColourSwap   = 1 << 6 ///< the colour wheel turned the wrong way
+	kHookColourSwap   = 1 << 6,///< the colour wheel turned the wrong way
+	kHookStraightClip = 1 << 7 ///< the clip's premultiplied code taken as its colour, the grey mixed in by code
 };
 
 } // namespace schlieren::shaders

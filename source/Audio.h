@@ -38,6 +38,11 @@ struct Settings
 
 	/// The time constant the latched kick decays with.
 	float holdSeconds = 0.30f;
+
+	/// The --negative control: a frame with no time in it snaps every
+	/// one-pole to its target, a whole release, as it used to. Never set by
+	/// the plugin's own operation.
+	bool snapWithoutTime = false;
 };
 
 class Analyser

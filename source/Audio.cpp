@@ -7,11 +7,27 @@ namespace schlieren::audio
 {
 namespace
 {
-/// A one-pole coefficient for a time constant, given the frame length. Returns
-/// 1 -- snap straight to the target -- for a time constant of zero.
-float coefficient( float dt, float tau )
+/// A one-pole coefficient for a time constant, given the frame length.
+///
+/// No time passed is no change: 0 when dt is zero (or the host's clock went
+/// back). It used to be 1, a snap straight to the target, and under Resolume,
+/// which draws each instant more than once with the same time, every second
+/// draw saw dt = 0 and applied a whole release: the normalising peak fell to
+/// the current level (so every hit read as full scale and Accent did nothing),
+/// the latched kick fell to nothing, and the onset detector's adaptive floor
+/// fell to zero (so Threshold barely mattered and the hi-hat fired pulses).
+/// The plugin no longer hands a repeat draw to the analyser at all; this is
+/// the analyser's own half, for the frames that genuinely have no time in
+/// them (a stopped clock, a step backwards). `snap` is the very first frame,
+/// which has nothing to filter from; a time constant of zero snaps whenever
+/// any time passes.
+float coefficient( float dt, float tau, bool snap )
 {
-	if( tau <= 1e-4f || dt <= 0.0f )
+	if( snap )
+		return 1.0f;
+	if( !( dt > 0.0f ) )
+		return 0.0f;
+	if( tau <= 1e-4f )
 		return 1.0f;
 
 	return 1.0f - std::exp( -dt / tau );
@@ -55,11 +71,13 @@ void Analyser::Update( const float* bins, int count, float dt, const Settings& s
 {
 	const int n = std::clamp( count, 0, kBins );
 
-	const float attack   = coefficient( dt, std::max( 0.0f, settings.attackSeconds ) );
-	const float release  = coefficient( dt, std::max( 0.0f, settings.releaseSeconds ) );
-	const float peakFall = coefficient( dt, kPeakTau );
-	const float fluxFall = coefficient( dt, 1.0f );
-	const float holdFall = coefficient( dt, std::max( 0.0f, settings.holdSeconds ) );
+	//Only the very first frame snaps: there is nothing before it to filter.
+	const bool first     = !primed || ( settings.snapWithoutTime && !( dt > 0.0f ) );
+	const float attack   = coefficient( dt, std::max( 0.0f, settings.attackSeconds ), first );
+	const float release  = coefficient( dt, std::max( 0.0f, settings.releaseSeconds ), first );
+	const float peakFall = coefficient( dt, kPeakTau, first );
+	const float fluxFall = coefficient( dt, 1.0f, first );
+	const float holdFall = coefficient( dt, std::max( 0.0f, settings.holdSeconds ), first );
 
 	float sum      = 0.0f;
 	float riseSum  = 0.0f;
@@ -98,9 +116,9 @@ void Analyser::Update( const float* bins, int count, float dt, const Settings& s
 	//
 	// On the very first frame there is no previous frame. `binPrevious` is a
 	// buffer of zeroes, so every bin reads as having risen from silence and
-	// the flux comes out enormous -- and because `dt` is zero on that frame
-	// every one-pole below snaps rather than filters, so `fluxMean` takes
-	// that whole number as its adaptive floor. The bar is then several times
+	// the flux comes out enormous -- and because every one-pole snaps on that
+	// frame rather than filters, `fluxMean` would take that whole number as
+	// its adaptive floor. The bar is then several times
 	// any real onset and decays with a one-second time constant, which
 	// leaves the detector DEAF for about a second and a half.
 	//

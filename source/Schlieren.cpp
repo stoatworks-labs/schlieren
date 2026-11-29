@@ -1,5 +1,7 @@
 #include "Schlieren.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 
@@ -44,8 +46,8 @@ GLuint makeDataTexture( GLint format, GLenum layout, int width, int height )
 {
 	GLuint texture = 0;
 	glGenTextures( 1, &texture );
-	//Bound and unbound by hand: this runs before anything is bound, and must
-	//leave nothing.
+	//Bound and unbound by hand on unit 0, which InitGL's HostGLState made
+	//active; it puts the host's own binding back.
 	glBindTexture( GL_TEXTURE_2D, texture );
 	glTexImage2D( GL_TEXTURE_2D, 0, format, width, height, 0, layout, GL_FLOAT, nullptr );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
@@ -69,6 +71,18 @@ static_assert( PT_COUNT - PT_ABOUT_FIRST == stoatworks::about::kParamCount,
                "the About run no longer matches StoatworksAbout.h" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	schlieren::diag::init();
+	schlieren::diag::info( message );
+}
+} // namespace
+
 SchlierenPlugin::SchlierenPlugin()
 {
 	SetMinInputs( 1 );
@@ -120,11 +134,21 @@ SchlierenPlugin::SchlierenPlugin()
 	}
 	for( FFUInt32 i = PT_ABOUT_FIRST; i < PT_COUNT; ++i )
 		SetParamGroup( i, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult SchlierenPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//Compiling, the screen quad (whose scoped bindings leave the vertex array
+	//and the array buffer at 0) and the data textures (bound on unit 0) must
+	//leave the host's state as they found it too.
+	const HostGLState host;
+
+	//The log folder is made here, never in the constructor (Diag.cpp).
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -151,14 +175,14 @@ FFResult SchlierenPlugin::InitGL( const FFGLViewportStruct* vp )
 		//pass it was.
 		diag::error( std::string( "the " ) + stage.name + " shader failed to compile - the plugin will do nothing" );
 		FFGLLog::LogToHost( "Schlieren: shader failed to compile" );
-		DeInitGL();
+		releaseGL();
 		return FF_FAIL;
 	}
 
 	if( !quad.Initialise() )
 	{
 		diag::error( "quad geometry failed to initialise" );
-		DeInitGL();
+		releaseGL();
 		return FF_FAIL;
 	}
 
@@ -167,7 +191,7 @@ FFResult SchlierenPlugin::InitGL( const FFGLViewportStruct* vp )
 	if( profileTexture == 0 || termTexture == 0 )
 	{
 		diag::error( "the data textures failed to allocate" );
-		DeInitGL();
+		releaseGL();
 		return FF_FAIL;
 	}
 
@@ -190,9 +214,35 @@ bool SchlierenPlugin::ensureBuffers( GLsizei width, GLsizei height )
 }
 
 //---------------------------------------------------------------------------
-void SchlierenPlugin::UpdateClock()
+//Resolume draws each instant more than once -- its preview, its output, its
+//thumbnails -- with SetTime repeating the same time. Everything here that
+//steps is stepped by elapsed time, so a repeat draw that went through the
+//whole frame moved the rings by nothing; but it moved the audio analyser by a
+//frame with no time in it, which applied a whole release (Audio.cpp), and
+//before the unit was settled it moved the rings by the wall clock between
+//the draws, so the preview and the output disagreed. A draw whose host time
+//moved by less than kRepeatSeconds is a repeat and moves nothing -- not the
+//air, not the analyser, not the presses, not the clock or the vote's
+//baseline -- for up to kMaxRepeats in a row; more is a host clock that has
+//stopped, and the draws count again. In raw units until the unit is known:
+//a repeat is exactly 0 in either.
+bool SchlierenPlugin::repeatDraw()
 {
-	const double wallNow = wallSeconds();
+	if( hostTime < 0.0 || lastDrawHostTime < 0.0 || ( clockHooks & kClockHookEveryDraw ) != 0 )
+		return false;
+	const double step = ( hostTime - lastDrawHostTime ) * ( clockScale != 0.0 ? clockScale : 1.0 );
+	if( step >= 0.0 && step < kRepeatSeconds )
+		return ++repeatRun <= kMaxRepeats;
+	repeatRun = 0;
+	return false;
+}
+
+//---------------------------------------------------------------------------
+//Called once per draw that counts. Returns this frame's step, seconds,
+//clamped to [ 0, kMaxFrameDelta ].
+double SchlierenPlugin::UpdateClock()
+{
+	const double wallNow = wallOverride >= 0.0 ? wallOverride : wallSeconds();
 	if( wallStart < 0.0 )
 		wallStart = wallNow;
 
@@ -202,6 +252,7 @@ void SchlierenPlugin::UpdateClock()
 	//SetTime, and nothing in the call says which. Vote on it against the wall
 	//clock for a few frames, then stop asking. (Rosette's code, by way of
 	//millpond.)
+	double settledStep = -1.0;
 	if( clockScale == 0.0 && raw >= 0.0 && lastRawTime >= 0.0 && lastWallTime >= 0.0 )
 	{
 		const double hostDelta = raw - lastRawTime;
@@ -217,9 +268,14 @@ void SchlierenPlugin::UpdateClock()
 			if( secondsVotes >= kClockVotes || millisVotes >= kClockVotes )
 			{
 				clockScale = millisVotes > secondsVotes ? 0.001 : 1.0;
-				//The clock is about to jump from wall time to the host's own,
-				//which can be hours in: no dt across the jump.
-				settledJump = true;
+				//The clock moves from the wall to the host's own here, and
+				//the difference between the two is the host's origin, which
+				//can be a day in (Arena 7.29 on the Mac). That is not elapsed
+				//time; this frame's step is the host's own frame, which the
+				//vote has just measured. (It used to be no step at all: a
+				//frame of air lost, and a beat that fell inside it never
+				//fired.)
+				settledStep = ( clockHooks & kClockHookNoSwitchStep ) != 0 ? 0.0 : hostDelta * clockScale;
 			}
 		}
 	}
@@ -229,10 +285,15 @@ void SchlierenPlugin::UpdateClock()
 	lastWallTime = wallNow;
 
 	now = ( raw >= 0.0 && clockScale != 0.0 ) ? raw * clockScale : wallNow - wallStart;
+	const double step = settledStep >= 0.0 ? settledStep : ( lastNow >= 0.0 ? now - lastNow : 0.0 );
+	lastNow           = now;
 
 	if( ++clockFrames == 60 )
 		diag::info( "host clock at frame 60: raw=" + std::to_string( raw ) + " scale=" + std::to_string( clockScale )
 		            + " seconds=" + std::to_string( now ) );
+	//A host that went back (a loop, a scrub) is no time passing: the air
+	//carries on. A stalled one must not age every ring by a minute at once.
+	return std::clamp( step, 0.0, kMaxFrameDelta );
 }
 
 //---------------------------------------------------------------------------
@@ -248,7 +309,8 @@ void SchlierenPlugin::UpdateAudio( double dt )
 	}
 
 	audio::Settings settings;
-	settings.sensitivity = static_cast< float >( SensitivityFromThreshold( params[ PT_THRESHOLD ] ) );
+	settings.sensitivity     = static_cast< float >( SensitivityFromThreshold( params[ PT_THRESHOLD ] ) );
+	settings.snapWithoutTime = ( clockHooks & kClockHookSnapAudio ) != 0;
 	analyser.Update( bins, binCount, static_cast< float >( dt ), settings );
 }
 
@@ -303,27 +365,28 @@ FFResult SchlierenPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	if( width <= 0 || height <= 0 )
 		return FF_FAIL;
 
-	//The host's viewport and blend state, put back however this returns.
-	ScopedGLState restore;
-	const GLint* hostViewport = restore.saved.viewport;
-	glDisable( GL_BLEND );
+	//Everything of the host's comes back as it was on every way out, and the
+	//passes draw with blending, depth, scissor and culling off. Its viewport
+	//(read before anything of ours changes it) is the output's.
+	const HostGLState host;
+	const GLint* const hostViewport = host.viewport;
 
 	//---------------------------------------------------------------------
-	// Time, the audio and the beat.
+	// Time, the audio and the beat: once per instant. A repeat draw of the
+	// instant (repeatDraw) draws the same air again and moves nothing.
 	//---------------------------------------------------------------------
-	UpdateClock();
-	if( settledJump )
+	const bool repeat = repeatDraw();
+	double dt         = 0.0;
+	if( !repeat )
 	{
-		lastNow     = -1.0;
-		settledJump = false;
-	}
-	const double dt = lastNow >= 0.0 ? std::clamp( now - lastNow, 0.0, kMaxFrameDelta ) : 0.0;
-	lastNow         = now;
-	UpdateAudio( dt );
+		dt               = UpdateClock();
+		lastDrawHostTime = hostTime;
+		UpdateAudio( dt );
 
-	if( barPhase != lastBarPhase && lastBarPhase >= 0.0f )
-		hostBeatSeen = true;
-	lastBarPhase = barPhase;
+		if( barPhase != lastBarPhase && lastBarPhase >= 0.0f )
+			hostBeatSeen = true;
+		lastBarPhase = barPhase;
+	}
 
 	//---------------------------------------------------------------------
 	// The air.
@@ -332,37 +395,43 @@ FFResult SchlierenPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	frameHeight = frameWidth * static_cast< double >( height ) / static_cast< double >( width );
 	const double pitch = frameWidth / static_cast< double >( width );
 
-	FireInputs in;
-	in.fireOn    = static_cast< FireOn >( OptionIndex( params[ PT_FIRE_ON ], static_cast< int >( FireOn::Count ) ) );
-	in.presses   = firePresses;
-	in.onset     = analyser.Fired();
-	in.kick      = analyser.Kick();
-	in.level     = analyser.Level();
-	in.hasSignal = analyser.HasSignal();
-	in.barPhase  = barPhase;
-	in.bpm       = bpm;
-	in.hostBeat  = hostBeatSeen;
-	in.loudness  = LoudnessFromParam( params[ PT_LOUDNESS ] );
-	in.accent    = AccentFromParam( params[ PT_ACCENT ] );
-	in.shape     = static_cast< acoustics::Shape >( OptionIndex( params[ PT_PULSE ], static_cast< int >( PulseKind::Count ) ) );
-	in.length    = LengthFromParam( params[ PT_LENGTH ] );
-	in.x         = std::clamp( static_cast< double >( params[ PT_SPEAKER_X ] ), 0.0, 1.0 ) * frameWidth;
-	in.y         = std::clamp( static_cast< double >( params[ PT_SPEAKER_Y ] ), 0.0, 1.0 ) * frameHeight;
-	firePresses  = 0;
-
-	if( shapeOverride >= 0 )
-		in.shape = static_cast< acoustics::Shape >( shapeOverride );
 	if( resizeClears && lastWidth > 0 && ( width != lastWidth || height != lastHeight ) )
 		clearWanted = true;
 	lastWidth  = width;
 	lastHeight = height;
 
-	if( clearWanted )
+	//Fire, Clear, onsets and beats act on the draw that counts, so every draw
+	//of one instant shows the same air.
+	if( !repeat )
 	{
-		air.Clear();
-		clearWanted = false;
+		FireInputs in;
+		in.fireOn    = static_cast< FireOn >( OptionIndex( params[ PT_FIRE_ON ], static_cast< int >( FireOn::Count ) ) );
+		in.presses   = firePresses;
+		in.onset     = analyser.Fired();
+		in.kick      = analyser.Kick();
+		in.level     = analyser.Level();
+		in.hasSignal = analyser.HasSignal();
+		in.barPhase  = barPhase;
+		in.bpm       = bpm;
+		in.hostBeat  = hostBeatSeen;
+		in.loudness  = LoudnessFromParam( params[ PT_LOUDNESS ] );
+		in.accent    = AccentFromParam( params[ PT_ACCENT ] );
+		in.shape     = static_cast< acoustics::Shape >( OptionIndex( params[ PT_PULSE ], static_cast< int >( PulseKind::Count ) ) );
+		in.length    = LengthFromParam( params[ PT_LENGTH ] );
+		in.x         = std::clamp( static_cast< double >( params[ PT_SPEAKER_X ] ), 0.0, 1.0 ) * frameWidth;
+		in.y         = std::clamp( static_cast< double >( params[ PT_SPEAKER_Y ] ), 0.0, 1.0 ) * frameHeight;
+		firePresses  = 0;
+
+		if( shapeOverride >= 0 )
+			in.shape = static_cast< acoustics::Shape >( shapeOverride );
+
+		if( clearWanted )
+		{
+			air.Clear();
+			clearWanted = false;
+		}
+		air.Advance( now, dt, SlowMotionFromParam( params[ PT_SLOW_MOTION ] ), in );
 	}
-	air.Advance( now, dt, SlowMotionFromParam( params[ PT_SLOW_MOTION ] ), in );
 
 	const auto optics     = static_cast< Optics >( OptionIndex( params[ PT_OPTICS ], static_cast< int >( Optics::Count ) ) );
 	const auto view       = static_cast< View >( OptionIndex( params[ PT_VIEW ], static_cast< int >( View::Count ) ) );
@@ -377,53 +446,78 @@ FFResult SchlierenPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 		const double pixelAtDistance = pitch / distance;
 		visible = ( optics == Optics::KnifeEdge || optics == Optics::Colour ) ? std::min( cutoff, pixelAtDistance ) : pixelAtDistance;
 	}
-	const auto walls = static_cast< acoustics::Walls >( OptionIndex( params[ PT_WALLS ], static_cast< int >( acoustics::Walls::Count ) ) );
-	plan = air.Build( walls, ReflectionFromParam( params[ PT_REFLECTION ] ) * reflectionSign, frameWidth, frameHeight, visible );
+	const auto walls        = static_cast< acoustics::Walls >( OptionIndex( params[ PT_WALLS ], static_cast< int >( acoustics::Walls::Count ) ) );
+	const double reflection = ReflectionFromParam( params[ PT_REFLECTION ] ) * reflectionSign;
 
-	if( !ensureBuffers( width, height ) )
+	//A repeat draw of the instant shows the field the draw that counted
+	//built: the air has not moved, so the plan, its upload and the table and
+	//field passes -- most of a frame's GPU time, and Resolume draws each
+	//instant two or three times -- would build the same field again. Anything
+	//else it is built from that changed between the draws (a control, the
+	//raster) builds it again.
+	FieldKey key;
+	key.valid      = true;
+	key.width      = width;
+	key.height     = height;
+	key.walls      = static_cast< int >( walls );
+	key.hooks      = hooks;
+	key.reflection = reflection;
+	key.frameWidth = frameWidth;
+	key.visible    = visible;
+	const bool keep = repeat && fieldKey.valid && ( clockHooks & kClockHookNoFieldCache ) == 0
+	                  && ( key == fieldKey || ( clockHooks & kClockHookStaleField ) != 0 );
+	if( !keep )
 	{
-		diag::error( "could not allocate the pass buffers" );
-		return FF_FAIL;
-	}
-	uploadPlan();
+		fieldKey.valid = false;
+		plan           = air.Build( walls, reflection, frameWidth, frameHeight, visible );
 
-	//---------------------------------------------------------------------
-	// 1 and 2: the table, then the field. Nothing in flight: still air.
-	//---------------------------------------------------------------------
-	const int rowCount = static_cast< int >( std::min< size_t >( plan.shells.size(), Air::kMaxPulses ) );
-	if( plan.terms.empty() || rowCount == 0 )
-		pressure.Clear();
-	else
-	{
+		if( !ensureBuffers( width, height ) )
 		{
-			ScopedFBOBinding fbo( table.GetGLID(), ScopedFBOBinding::RB_REVERT );
-			glViewport( 0, 0, shaders::kLutSize, rowCount );
-			ScopedShaderBinding shader( abelShader.GetGLID() );
-			bindUnit( 0, profileTexture );
-			abelShader.Set( "Profiles", 0 );
-			glUniform4fv( abelShader.FindUniform( "Rows" ), Air::kMaxPulses, rows );
-			abelShader.Set( "LutSize", shaders::kLutSize );
-			abelShader.Set( "SpeakerRadius", static_cast< float >( acoustics::kSpeakerRadius ) );
-			abelShader.Set( "Hooks", hooks );
-			quad.Draw();
-			unbindTextureUnits( 1 );
+			diag::error( "could not allocate the pass buffers" );
+			return FF_FAIL;
 		}
+		uploadPlan();
+
+		//-----------------------------------------------------------------
+		// 1 and 2: the table, then the field. Nothing in flight: still air.
+		//-----------------------------------------------------------------
+		const int rowCount = static_cast< int >( std::min< size_t >( plan.shells.size(), Air::kMaxPulses ) );
+		if( plan.terms.empty() || rowCount == 0 )
+			pressure.Clear();
+		else
 		{
-			ScopedFBOBinding fbo( pressure.GetGLID(), ScopedFBOBinding::RB_REVERT );
-			glViewport( 0, 0, width + 2, height + 2 );
-			ScopedShaderBinding shader( fieldShader.GetGLID() );
-			bindUnit( 0, table.TextureID() );
-			bindUnit( 1, termTexture );
-			fieldShader.Set( "Lut", 0 );
-			fieldShader.Set( "Terms", 1 );
-			fieldShader.Set( "TermCount", static_cast< int >( std::min< size_t >( plan.terms.size(), Air::kMaxTerms ) ) );
-			glUniform4fv( fieldShader.FindUniform( "Rows" ), Air::kMaxPulses, rows );
-			fieldShader.Set( "LutSize", shaders::kLutSize );
-			fieldShader.Set( "Pitch", static_cast< float >( pitch ), static_cast< float >( pitch ) );
-			fieldShader.Set( "Hooks", hooks );
-			quad.Draw();
-			unbindTextureUnits( 2 );
+			{
+				ScopedFBOBinding fbo( table.GetGLID(), ScopedFBOBinding::RB_REVERT );
+				glViewport( 0, 0, shaders::kLutSize, rowCount );
+				ScopedShaderBinding shader( abelShader.GetGLID() );
+				bindUnit( 0, profileTexture );
+				abelShader.Set( "Profiles", 0 );
+				glUniform4fv( abelShader.FindUniform( "Rows" ), Air::kMaxPulses, rows );
+				abelShader.Set( "LutSize", shaders::kLutSize );
+				abelShader.Set( "SpeakerRadius", static_cast< float >( acoustics::kSpeakerRadius ) );
+				abelShader.Set( "Hooks", hooks );
+				quad.Draw();
+				unbindTextureUnits( 1 );
+			}
+			{
+				ScopedFBOBinding fbo( pressure.GetGLID(), ScopedFBOBinding::RB_REVERT );
+				glViewport( 0, 0, width + 2, height + 2 );
+				ScopedShaderBinding shader( fieldShader.GetGLID() );
+				bindUnit( 0, table.TextureID() );
+				bindUnit( 1, termTexture );
+				fieldShader.Set( "Lut", 0 );
+				fieldShader.Set( "Terms", 1 );
+				fieldShader.Set( "TermCount", static_cast< int >( std::min< size_t >( plan.terms.size(), Air::kMaxTerms ) ) );
+				glUniform4fv( fieldShader.FindUniform( "Rows" ), Air::kMaxPulses, rows );
+				fieldShader.Set( "LutSize", shaders::kLutSize );
+				fieldShader.Set( "Pitch", static_cast< float >( pitch ), static_cast< float >( pitch ) );
+				fieldShader.Set( "Hooks", hooks );
+				quad.Draw();
+				unbindTextureUnits( 2 );
+			}
 		}
+		fieldKey = key;
+		++fieldBuilds;
 	}
 
 	//---------------------------------------------------------------------
@@ -466,7 +560,6 @@ FFResult SchlierenPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 		setInt2( compositeShader, "ViewOrigin", hostViewport[ 0 ], hostViewport[ 1 ] );
 		quad.Draw();
 		unbindTextureUnits( 2 );
-		glActiveTexture( GL_TEXTURE0 );
 	}
 
 	return FF_SUCCESS;
@@ -475,6 +568,14 @@ FFResult SchlierenPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 //---------------------------------------------------------------------------
 FFResult SchlierenPlugin::DeInitGL()
 {
+	const HostGLState host;
+	releaseGL();
+	return FF_SUCCESS;
+}
+
+void SchlierenPlugin::releaseGL()
+{
+	fieldKey.valid = false;
 	abelShader.FreeGLResources();
 	fieldShader.FreeGLResources();
 	compositeShader.FreeGLResources();
@@ -486,7 +587,6 @@ FFResult SchlierenPlugin::DeInitGL()
 	if( termTexture != 0 )
 		glDeleteTextures( 1, &termTexture );
 	profileTexture = termTexture = 0;
-	return FF_SUCCESS;
 }
 
 //---------------------------------------------------------------------------
