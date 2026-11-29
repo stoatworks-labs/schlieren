@@ -18,7 +18,7 @@ the offline harness rather than captured from Resolume. 2.8 seconds in, five bea
 rings are in the air, the oldest nearly at the frame's edge. Each is a band of light on one side
 and shadow on the other, and the clip's lines bend where the rings cross them.*
 
-> **Before you rely on this:** it's at **v0.1.0**, the first release, and very early days. The
+> **Before you rely on this:** this is **v0.1.1**, and it's still very early days. The
 > air and the optics are measured rather than asserted, by a harness that drives the plugin's own
 > class on an Apple Silicon Mac (macOS 26.4.1), at two rasters and again on Apple's software
 > renderer. Every pulse leaves within 6e-14 s of its beat, and its front is where the speed of
@@ -26,16 +26,19 @@ and shadow on the other, and the clip's lines bend where the rings cross them.*
 > integral to 2e-6 of its peak (2e-4 right at a Blast's shock front). Shocks form where weak-shock
 > theory says they should, and agree with an independent Godunov solver and with closed forms.
 > Each of the four optics obeys its law at every pixel sampled, and a rigid floor mirrors the
-> field bit for bit. Sixteen models that are wrong on purpose and sixteen one-character changes to the
-> shipped code are all caught, and all 21 controls the sweep can move measurably change the
-> picture (the 22nd, Audio, is the input Threshold and Accent are swept through).
-> It's **never been loaded into Resolume on macOS**. The one host it's run in on a Mac is the
-> fleet's own test host, `oxbow`, for 120 frames.
-> On Windows it loads, registers and renders in Resolume Arena 7.27.1, with every control as
-> declared, on a machine with software rendering and no GPU or sound device. Eight controls
+> field bit for bit. Twenty-three models that are wrong on purpose and sixteen one-character
+> changes to the shipped code are all caught, and all 21 controls the sweep can move measurably
+> change the picture (the 22nd, Audio, is the input Threshold and Accent are swept through).
+> The picture checks pass again with each frame drawn three times, as Resolume draws.
+> On macOS, Resolume has only driven v0.1.1 through Arena's REST API: it loads in Arena 7.29,
+> and its six presets are listed, each recalls exactly, and each was drawn there as a still on a
+> test picture, never watched moving. The fleet's own test host, `oxbow`, has run it for 120
+> frames.
+> On Windows, v0.1.0 loads, registers and renders in Resolume Arena 7.27.1, with every control
+> as declared, on a machine with software rendering and no GPU or sound device. Eight controls
 > measurably changed the picture there in one run and nine in another; the rest that act on
 > the rings themselves were too close to call, because with a pulse on every beat the air never sits still long enough for the
-> fleet's test to tell a setting from the rings moving.
+> fleet's test to tell a setting from the rings moving. v0.1.1 on Windows: WINDOWS_PENDING.
 > No host has played it any music, so what Threshold and Accent make of Resolume's own spectrum
 > is untested. Try it on a spare layer before you put it in a show.
 >
@@ -139,7 +142,18 @@ The rings travel so many metres a second, so the plugin has to know what a secon
 it from the host's clock. When the host's clock stops, the rings stop with it. A stall or a jump
 forward moves the air on by a quarter of a second at most, and a step backwards passes no time.
 For the first few frames after it loads, while it works out whether the host counts in seconds or
-milliseconds, the plugin runs on a steady clock of its own.
+milliseconds, the plugin runs on a steady clock of its own. From v0.1.1 the switch onto the host's
+clock moves the air on by exactly one of the host's frames, so no frame of air, and no beat in it,
+is lost in the first moments after loading. Before, the frame it switched on could pass no time
+at all.
+
+Resolume draws each frame more than once, for its preview, its output and its thumbnails, at the
+same time. From v0.1.1 only the first draw of a moment counts: the others show the same air and
+fire nothing, and the audio follower doesn't move. Before, every extra draw reset the follower, so
+every hit counted as the loudest and Accent did nothing, the onset floor collapsed so Threshold
+barely mattered and hi-hats fired pulses, and the preview and the output could fire on different
+frames. The extra draws also reuse the pressure field the first one built, which makes them
+cheap (see Performance).
 
 There are two clocks. The beats arrive on the host's, in real seconds; the air runs on the
 camera's, Slow Motion times slower. Each pulse is stamped with the moment it left the speaker in
@@ -272,8 +286,9 @@ gets to it. The colour wheel passes as much light on average as its clear middle
   0 to 1 (default 0). At 1 it's a classic grey schlieren photograph, with nothing of the clip left.
   The knife and the wheel work by brightening and darkening the light they're given, and black
   doubled is still black, so a dark clip needs some of this to show rings. It also takes the
-  output's alpha to 1 as it goes up. It does nothing on Background, where you're looking at the
-  clip itself.
+  output's alpha to 1 as it goes up: over a transparent part of the clip it's the grey at that
+  opacity (from v0.1.1; before, it came out brighter than its opacity allowed). It does nothing
+  on Background, where you're looking at the clip itself.
 
 **Why kilometres.** A sound wave bends light by a few arcseconds, and an arcsecond doesn't move
 light far. In a 6 m frame 1280 pixels wide, a pixel is about 5 mm of air, and it takes about a
@@ -297,6 +312,48 @@ what the physics needs.
 
 ---
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Schlieren. Schlieren has no Preset control of its own, so all six are Arena-only.
+
+- **Gunshot N-Wave**: a short Pop, 0.2 ms, at 180 dB in open air, through the knife edge with
+  Sensitivity at 6″ (twice the default's), focused 150 m beyond the air. Short and loud steepens
+  fastest, so the fronts crack into the N-wave you get from a gunshot.
+- **Colour Schlieren**: a 0.5 ms Pop at 170 dB in open air, through the colour wheel at 6″,
+  focused 150 m beyond, with Grey Field at 0.5 so the colours show on dark parts of the clip too.
+- **Lab Photograph**: the classic grey plate. The same pulse through the knife edge at 6″ with
+  Grey Field at 1: the rings and none of the clip.
+- **Pool Caustics**: the Shadowgraph with its screen 1 km off, and a 0.5 ms Pop at 175 dB in open
+  air. The bent light piles up into bright lines and leaves dark gaps.
+- **Desert-Floor BOS**: Background, the clip a backdrop 20 km behind the air, and a 2 ms Blast at
+  180 dB in open air. The backdrop ripples where the shocks cross it.
+- **Echo Chamber**: Walls on Box with Reflection at 1, a 3 m field, Fire On on Half Beat, and the
+  default 0.5 ms Pop at 165 dB through the default knife edge (12″, 150 m). The rings come back off
+  all four edges and cross each other.
+
+All six film at the default 400×, and all but Echo Chamber show the default 6 m of air. They all
+fire on the beat (Echo Chamber on the half beat), so they move with no sound at all; Accent and
+Threshold only matter once audio is arriving. Recalling one sets **Fire On**, so if you were on
+*Onset*, set it back afterwards. On Shadowgraph and Background, how strong a given Distance looks
+scales with the output resolution, so Pool Caustics and Desert-Floor BOS may want **Distance**
+nudged for your composition. `presets/arena.json`, in the source, has the exact names and values;
+the sections above say what each value does.
+
+There's nothing to install. The first time Arena or Avenue loads Schlieren, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Schlieren/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. They leave **Audio**, **Threshold** and **Accent** alone (those are
+tuned to your audio input), and **Speaker X** and **Speaker Y** (that's your framing), **View** (a
+diagnostic), **Mix** and Arena's own Opacity. **Fire** and **Clear** are presses and are never
+stored. Any other control a preset doesn't name goes back to its default: Reflection, say, is 0.8
+in every preset but Echo Chamber. Schlieren only replaces a preset it wrote and you haven't
+changed: edit one and yours stays, delete one and it stays gone. Delete the whole `SW Schlieren`
+folder to get them all back, or set the environment variable `STOATWORKS_ARENA_PRESETS=off` to
+stop it writing anything.
+
+---
+
 ## How it works
 
 Every frame:
@@ -312,7 +369,10 @@ Every frame:
 3. **The optics.** The bend at each pixel is the slope of that sum across two pixels, times air's
    Gladstone–Dale constant over the speed of sound squared. Then the knife, the wheel, the screen
    or the backdrop, and Mix. The knife, the wheel and the screen change how much light arrives, so
-   they work in linear light.
+   they work in linear light. From v0.1.1 the clip is taken as premultiplied, as Resolume hands an
+   effect its picture: the light works on the clip's own colour and its coverage goes back on at
+   the end, so keyed and soft-edged clips keep their colour at the edges. Opaque clips come out
+   exactly as they did before, to the bit.
 
 The air is dry air at 20 °C and one atmosphere: sound at 343.2 m/s, a density of 1.204 kg/m³ and a
 refractive index of 1.000272. With nothing in the air and Grey Field at 0, the picture is the clip,
@@ -323,15 +383,25 @@ untouched.
 ## Performance
 
 Measured by the offline harness on a Mac (Apple silicon), GPU time per frame, median of 120 frames
-after a warm-up, on a GPU shared with other work, so the small numbers wobble from run to run:
+after a warm-up, on a GPU shared with other work, so the small numbers wobble from run to run.
+Drawn once a frame:
 
 | | 720p | 1080p | 4K |
 | --- | --- | --- | --- |
 | the defaults: 120 BPM, about eleven pulses in the air | 0.43 ms | 0.54 ms | 1.91 ms |
 | Half Beat in a box of rigid walls, on Shadowgraph: up to 107 images in the air | 0.60 ms | 1.10 ms | 4.04 ms |
 
-The busy case at 4K is about a quarter of a 60 fps frame. Nothing was timed inside Resolume, and
-nothing was timed on Windows.
+Resolume draws each frame two or three times. Drawn three times at the same moment, v0.1.1
+builds the pressure field once and the other two draws reuse it (two runs each; v0.1.0 in
+brackets):
+
+| | 720p | 1080p | 4K |
+| --- | --- | --- | --- |
+| the defaults, three draws a frame | 0.27–0.30 ms (0.69–0.70) | 0.54 ms (1.13–1.22) | 1.97–2.01 ms (3.68–3.84) |
+| the box on Shadowgraph, three draws a frame | 0.58–0.61 ms (1.63–1.75) | 1.14 ms (2.85–3.27) | 4.16–4.26 ms (9.88–9.93) |
+
+The busy case at 4K, drawn three times, is about a quarter of a 60 fps frame; before v0.1.1 it
+was more than half. Nothing was timed inside Resolume, and nothing was timed on Windows.
 
 ---
 
@@ -359,7 +429,19 @@ already in the air keep what they were fired with, and so does where they came f
 either.
 
 **Threshold or Accent does nothing.** Threshold only matters with Fire On on *Onset*. Accent needs
-audio arriving at the Audio input, and a press of Fire is always at full Loudness.
+audio arriving at the Audio input, and a press of Fire is always at full Loudness. Before v0.1.1,
+Resolume's extra draws of each frame reset the audio follower, so in Resolume every hit came out
+at full Loudness and the hi-hats fired pulses whatever Threshold said. If you still see that on
+v0.1.1, it's a bug worth reporting, with the host and version.
+
+**The preview and the output show different rings.** From v0.1.1 they shouldn't. Resolume draws
+the same moment again for the preview, the output and a thumbnail, and before v0.1.1 an onset
+could fire on one of those draws and not another. If you still see it, it's a bug worth reporting.
+
+**A keyed clip's edges look wrong.** Before v0.1.1 the light worked on a keyed clip's
+premultiplied values rather than its colour, so soft edges came out a few levels off and Grey
+Field over a transparent area came out brighter than its opacity. From v0.1.1 they keep their
+colour.
 
 **Reflection does nothing.** Walls is on *Open*. With walls on, nothing echoes until a ring
 reaches an edge.
@@ -373,15 +455,25 @@ Windows  %LOCALAPPDATA%\schlieren\logs\schlieren.YYYY-MM-DD.log
 ```
 
 It records the build, the GL vendor, renderer and version at load, which shader failed if one did,
-and what unit the host's clock arrives in.
+and what unit the host's clock arrives in. Inside Arena or Avenue it also records what it did
+with the bundled presets. From v0.1.1 the folder and the file are made with the first line logged,
+and an apostrophe in your home folder's name no longer stops the log being written (the folder
+used to be made by a shell command, which a quote in the path broke).
+
+From v0.1.1 the plugin gives Resolume its drawing state back exactly as it found it, when it loads
+and unloads as well as on every frame, and sets its own state for its passes, so Resolume's blend
+and upload settings don't change its picture either.
 
 ---
 
 ## Known limits
 
-- **Never loaded into Resolume on macOS**, and no host has played it any music. How the 22
-  controls in five groups read in the inspector on a Mac is untested. What's been run on Windows
-  is in the box at the top.
+- **In Resolume, only driven through Arena's REST API**, and no host has played it any music. On
+  macOS, v0.1.1 loads in Arena 7.29 and its six presets are listed, recalled exactly and drawn as
+  stills on a test picture; nobody has watched it moving in Arena's window. How the 22 controls in
+  five groups read in the inspector on a Mac is untested, and the v0.1.1 fixes are proven by the
+  harness, not in Resolume. What's been run on Windows is in the box at the top; v0.1.1 on
+  Windows: WINDOWS_PENDING.
 - **The inspector shows slider positions**, not decibels, metres or arcseconds. This guide gives
   the ranges, and where the middle of each slider is.
 - **Resolume's spectrum is unmeasured.** Nobody has measured what level Resolume's bins carry, so
@@ -401,7 +493,8 @@ and what unit the host's clock arrives in.
 - **The speaker isn't drawn.** You see its pulses, not the speaker.
 - **At most 24 pulses** are in the air, and 128 images of them reach the GPU; the oldest pulses and
   the weakest images go first.
-- **No presets** and no OpenFX version. There is a browser demo at
+- **No Preset control**: the six presets are only in Resolume's own menu. No OpenFX version.
+  There is a browser demo at
   [schlieren-demo.stoatworks-labs.com](https://schlieren-demo.stoatworks-labs.com/): the
   plugin's own code compiled for the browser, on a pretend tempo of its own and with no
   audio, so Onset never fires there. It's a demo, not the plugin.
