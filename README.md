@@ -14,7 +14,7 @@
 > picture, never watched moving. No host has played it any music.
 > On Windows v0.1.0 loads, registers and renders in Resolume Arena 7.27.1 on a machine with
 > software rendering and no GPU or sound device, with every control as declared; how much of
-> the rest that run could see is in Status. v0.1.1 on Windows: WINDOWS_PENDING.
+> the rest that run could see is in Status. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 > The full rundown is under [Status](#status), and there's a
 > [user guide](docs/USER-GUIDE.md).
 
@@ -277,7 +277,7 @@ Optics and Knife Angle, and Pulse in the first run) came back too close to call 
 dead: with a pulse on every beat the air never sits still between two of the gate's
 grabs, so it can't tell a control's change from the rings moving. Threshold, Accent and
 the Audio input need sound, which that machine hasn't got. v0.1.1 on Windows:
-WINDOWS_PENDING.
+Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 Weak-shock theory is honest up to about a third of an atmosphere at the speaker's
 surface. That's about 165 dB at 1 m, which is where the default sits; past roughly

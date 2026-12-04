@@ -152,7 +152,7 @@ simplification, the projection table's mapping or the composite's stencils.
 - Windows: v0.1.0 gated in Arena 7.27.1 on win-lab (llvmpipe, no sound): 9 passed, audio
   skipped; 8 controls live (9 in a second run), the other ring controls inconclusive (the air never
   stands still), none dead; plugin-bench `arena/expect/schlieren.json`. v0.1.1 on
-  Windows: WINDOWS_PENDING.
+  Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - Apple's software renderer doesn't always draw an instance's first frame (or its first
   after a raster change) the same twice, old code too; the GPU never did. So
   `--instant` is GPU only. Found, not fixed.

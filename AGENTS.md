@@ -5,7 +5,7 @@ The why. `CLAUDE.md` has the commands; `README.md` the claims and the numbers.
 Public at github.com/stoatworks-labs/schlieren, released at **v0.1.0** on 2026-10-14.
 **v0.1.1** adds Arena-native presets (six, *Arena-native presets* below) and the fixes
 under "Resolume's habits, found for v0.1.1" in the traps. On macOS Resolume has only
-driven it through its REST API (the presets); v0.1.1 on Windows: WINDOWS_PENDING.
+driven it through its REST API (the presets); v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 ## The idea
 
@@ -357,7 +357,7 @@ the defaults.
   clock switch, the alpha and `HostGLState` are proven by the harness against what
   Arena does, not watched in Arena. No host anywhere has played it any music, so
   Accent and Threshold on Resolume's own FFT are untested.
-- **v0.1.1 on Windows: WINDOWS_PENDING.**
+- **v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).**
 - **v0.1.0 on Windows: gated in Resolume Arena 7.27.1 on win-lab** (2026-10-14; MSVC x64;
   Mesa llvmpipe, no GPU, no sound device): 9 passed, 0 failed, 1 skipped (audio).
   Every control as declared. Live: Loudness, Field Width, Sensitivity, Distance,

@@ -38,7 +38,7 @@ and shadow on the other, and the clip's lines bend where the rings cross them.*
 > as declared, on a machine with software rendering and no GPU or sound device. Eight controls
 > measurably changed the picture there in one run and nine in another; the rest that act on
 > the rings themselves were too close to call, because with a pulse on every beat the air never sits still long enough for the
-> fleet's test to tell a setting from the rings moving. v0.1.1 on Windows: WINDOWS_PENDING.
+> fleet's test to tell a setting from the rings moving. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 > No host has played it any music, so what Threshold and Accent make of Resolume's own spectrum
 > is untested. Try it on a spare layer before you put it in a show.
 >
@@ -473,7 +473,7 @@ and upload settings don't change its picture either.
   stills on a test picture; nobody has watched it moving in Arena's window. How the 22 controls in
   five groups read in the inspector on a Mac is untested, and the v0.1.1 fixes are proven by the
   harness, not in Resolume. What's been run on Windows is in the box at the top; v0.1.1 on
-  Windows: WINDOWS_PENDING.
+  Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - **The inspector shows slider positions**, not decibels, metres or arcseconds. This guide gives
   the ranges, and where the middle of each slider is.
 - **Resolume's spectrum is unmeasured.** Nobody has measured what level Resolume's bins carry, so
